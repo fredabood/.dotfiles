@@ -260,6 +260,27 @@ case "$MODE" in
         fi ;;
 esac
 
+# Cross-harness skill symlinks (~/.agents/skills → codex, gemini, cursor, pi, hermes, Orca bots).
+# Skip when CLAUDE_CONFIG_DIR is overridden outside $HOME/.claude (e.g. isolated test runs).
+AGENT_SKILLS_SYNC="$PKG_DIR/scripts/sync-agent-skills.sh"
+if [ -x "$AGENT_SKILLS_SYNC" ] && [ "${CLAUDE_SYNC_AGENT_SKILLS:-1}" -eq 1 ] && [ "$CLAUDE_DIR" = "$HOME/.claude" ]; then
+    case "$MODE" in
+        status)
+            if ! bash "$AGENT_SKILLS_SYNC" --check 2>&1 | sed 's/^/  /'; then PROBLEMS=$((PROBLEMS + 1)); fi ;;
+        dry-run)
+            bash "$AGENT_SKILLS_SYNC" --dry-run 2>&1 | sed 's/^/  /' ;;
+        install)
+            if sync_out="$(bash "$AGENT_SKILLS_SYNC" 2>&1)"; then
+                printf '%s\n' "$sync_out" | sed 's/^/  /'
+                n="$(printf '%s\n' "$sync_out" | sed -n 's/.*: \([0-9][0-9]*\) link(s) changed$/\1/p')"
+                CHANGED=$((CHANGED + ${n:-0}))
+            else
+                printf '%s\n' "$sync_out" | sed 's/^/  /' >&2
+                PROBLEMS=$((PROBLEMS + 1))
+            fi ;;
+    esac
+fi
+
 if [ "$SETTINGS" -eq 1 ]; then
     case "$MODE" in
         status)
