@@ -12,6 +12,13 @@ COMPACT_URGENT_PCT=${COMPACT_URGENT_PCT:-67}
 
 input=$(cat)
 
+# Hand the subscription figures to the Swarm's quota reader. It runs in the background, prints nothing
+# and keeps only percentages, reset times and hashed session counters.
+quota_reader="$HOME/.local/share/swarm/cx/claude_quota.py"
+if [ -f "$quota_reader" ]; then
+  printf '%s' "$input" | python3 -I "$quota_reader" "$HOME/.local/state/swarm/claude-quota.json" >/dev/null 2>&1 &
+fi
+
 model=$(echo "$input" | jq -r '.model.display_name // "Claude"')
 used=$(echo "$input" | jq -r '.context_window.total_input_tokens // 0')
 total=$(echo "$input" | jq -r '.context_window.context_window_size // 0')
